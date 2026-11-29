@@ -473,3 +473,68 @@ The choice rests on what was already measured: one walk and no temporary arrays 
 Creation of `PERFORMANCE.md`: measured performance report and optimization plan.
 
 ## Miniretos 9-12
+
+### Minireto 9
+
+#### Understand
+
+- **Input**  
+  sales: an array of records, the only field used is `client`; `n = sales.length`.
+- **Output**  
+  an array of client values that ocurrence than once.
+- **Constraints**
+  - Comparison stays strict (`===`), without trimming, lowercasing or normalizing client codes.
+  - A code appears once in the result, in the same order as the current implementation.
+  - The current order is the order of the **first occurrence** of each repeated client, not the second. Verified with `['A','B','B','A'] -> ['A','B']`.
+  - Invalid sales are not filtered here: `amount`, `price` and `city` play no role.
+  - Missing and non-string codes (`undefined`, `null`, numbers) keep their current equality behaviour.
+  - A `null` sale record still throws, as before.
+
+#### Borderline cases
+
+| Input | Output | Why |
+| --- | --- | --- |
+| `[]` | `[]` | No pairs to compare |
+| `['C011]` | `[]` | One pucharse cannot repeat |
+| `['C01','C02','C01','C03','C02']` | `['C01','C02']` | Both repeat once each |
+| `['A','B','B','A']` | `['A','B']` | Order follows the first occurence |
+| `['A','A','A','B','B']` | `['A','B']` | Three pucharses still produces one entry |
+| `[undefined,'A',undefined]` | `[undefined]` | `undefined` is compared strictly like any other code. |
+| `[NaN,NaN]` | `[]` | Strict equality never matches `NaN` with itself. |
+| `sales` | `['C01','C02','C03']` | Same results as before the change. |
+
+#### Brut force and complexity
+
+The current version compares every pair with `i < j`: `n(n - 1) / 2` client to client comparisions. For every match it also runs `recurring.includes(code)`, which scans the accumulated result. With many repeated codes and a large `recurring` list, that hidden scan gives an O(n³) worst case; counting only the pairs gives O(n²).
+
+#### Optimization idea
+
+Store a count per client in a `Map` during one pass over the sales. A `Map` keeps insertion order, so a second pass over its distinct entries emits repeated codes in the exact current order.
+
+#### Timing of the three recurring-client versions
+
+Method: `node src/measure.js` generates one dataset per `n` with `salesGenerator`, runs the brute-force version only for `n <= 10000`, and reports the median of 3 runs for it and 5 runs for the Set and Map versions using `process.hrtime.bigint()`. The script also checks sorted equality at `n = 1000` and `n = 10000` before printing times. `salesGenerator` has no fixed seed, so absolute values are machine- and data-dependent.
+
+| Sales | Original | Set | Map | Repeated clients |
+| ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 10.612 ms | 0.197 ms | 0.145 ms | 29 |
+| 10,000 | 694.454 ms | 1.599 ms | 0.938 ms | 2197 |
+| 100,000 | ~69,445 ms estimated | 9.474 ms | 9.734 ms | 5884 |
+
+The original was not run at 100,000 sales; the script prints an estimate using `T(10000) × 100` because the number of pairs grows quadratically. The Set and Map versions stay below the one-second requirement at 100,000 sales. Sorted results from the three versions matched at 1,000 and 10,000 sales.
+
+#### Time-memory trade-off
+
+Let `n` be the number of sales, `u` the number of distinct client codes, and `r` the number of repeated codes (`r <= u <= n`).
+
+| Version | Time | Extra space | What it keeps |
+| --- | --- | --- | --- |
+| Brute force | O(n²), up to O(n³) with the `includes` scans | O(r) | Only the result array. |
+| Set version | O(n) | O(u + r), simplified to O(u) | One `Set` of seen clients and one `Set` of repeated clients. |
+| Map version | O(n) | O(u + r), simplified to O(u) | One `Map` with a count per distinct client and the result array. |
+
+The brute-force version spends almost no extra memory: it only stores codes once they are confirmed as repeated. That is attractive when very few clients repeat, but it compares every pair of sales and rescans the result with `includes`, so the work grows quadratically and can become cubic in the worst case.
+
+The optimized versions build a small index of clients during one pass. That index costs memory: up to one entry per distinct client, so O(u) space, which is O(n) in the worst case when every sale has a different client. The Set version needs two sets; the Map version needs one map plus the final array, and each map entry stores the original client value with its count so the output keeps the same values and order.
+
+The trade-off is favorable for this project because the requirement is response time. At 100,000 sales, the brute-force version is estimated at about 69 seconds, while the Set and Map versions ran in about 10 ms. The extra memory is proportional to distinct clients, not to whole sale objects, and the generator keeps the client pool well below `n`. If memory were the strictest constraint and repeats were rare, brute force would use less memory, but it is not usable for the scale.

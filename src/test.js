@@ -2,6 +2,7 @@
  * Manual test script for analytics functions and edge cases.
  */
 const { sales } = require('./data');
+const { salesGenerator } = require('./generator');
 const {
   totalSold,
   totalByCity,
@@ -12,6 +13,8 @@ const {
   recurringClients,
   totalCityChain,
   totalCitySinglePass,
+  recurringClientSet,
+  recurringClientsMap,
 } = require('./analytics');
 
 const cases = [
@@ -19,6 +22,13 @@ const cases = [
   { name: 'Single element', data: [sales[0]] },
   { name: 'Empty', data: [] },
 ];
+
+const clients = (...codes) => codes.map((client, id) => ({ id: id + 1, client }));
+
+const generatedSales = salesGenerator(5000);
+
+const sameClientsSorted = (a, b) =>
+  JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 
 /**
  * Builds a readable label for a sale result.
@@ -122,6 +132,37 @@ const checks = [
   [
     'chained and single-pass implementations skip an invalid-only dataset',
     totalCityChain([sales[7]], 'Cali') === 0 && totalCitySinglePass([sales[7]], 'Cali') === 0,
+  ],
+  ['recurringClients([]) = []', JSON.stringify(recurringClients([])) === '[]'],
+  [
+    'recurringClients keeps first-occurrence order when repeats end in reverse',
+    JSON.stringify(recurringClients(clients('A', 'B', 'B', 'A'))) === JSON.stringify(['A', 'B']),
+  ],
+  [
+    'recurringClients returns a code once even with three purchases',
+    JSON.stringify(recurringClients(clients('A', 'A', 'A', 'B', 'B'))) === JSON.stringify(['A', 'B']),
+  ],
+  [
+    'recurringClients repeats missing client codes',
+    JSON.stringify(recurringClients(clients(undefined, 'A', undefined))) === JSON.stringify([null]),
+  ],
+  [
+    'recurringClients does not report NaN as a repeated client',
+    recurringClients(clients(NaN, NaN)).length === 0,
+  ],
+  [
+       'recurringClientSet keeps first-occurrence order and skips NaN',
+    JSON.stringify(recurringClientSet(clients('A', 'B', 'B', 'A', NaN, NaN))) === JSON.stringify(['A', 'B']),
+  ],
+    [
+    'three recurring versions agree on Day 1 sales (sorted)',
+    sameClientsSorted(recurringClients(sales), recurringClientSet(sales)) &&
+      sameClientsSorted(recurringClients(sales), recurringClientsMap(sales)),
+  ],
+  [
+    'three recurring versions agree on 5000 generated sales (sorted)',
+    sameClientsSorted(recurringClients(generatedSales), recurringClientSet(generatedSales)) &&
+      sameClientsSorted(recurringClients(generatedSales), recurringClientsMap(generatedSales)),
   ],
 ];
 

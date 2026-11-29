@@ -410,18 +410,78 @@ function firstSale(sales, counter) {
 }
 
 function recurringClients(sales) {
-  const recurring = [];
-  for (let i = 0; i < sales.length; i++) {
-    for (let j = i + 1; j < sales.length; j++) {
-      if (
-        sales[i].client === sales[j].client &&
-        !recurring.includes(sales[i].client)
-      ) {
-        recurring.push(sales[i].client);
-      }
+  const counts = new Map()
+
+  for (const sale of sales) {
+    const client = sale.client;
+    if (Number.isNaN(client)) continue;
+
+    const current = counts.get(client);
+    if (current) {
+      current.count += 1;
+    } else {
+      counts.set(client, { client, count: 1 });
     }
   }
+
+
+  const recurring = [];
+
+  for (const { client, count } of counts.values()) {
+    if (count > 1) recurring.push(client)
+  }
+
   return recurring;
+}
+
+function recurringClientSet(sales) {
+  const seen = new Set()
+  const recurring = new Set()
+
+  for (const sale of sales) {
+    const client = sale.client
+    if (Number.isNaN(client)) continue;
+
+    if (seen.has(client)) {
+      recurring.add(client)
+    } else {
+      seen.add(client)
+    }
+  }
+
+  return [...seen].filter((client) => recurring.has(client))
+}
+
+function pucharsesByClient(sales) {
+  const counts = new Map();
+
+  for (const sale of sales) {
+    const client = sale.client;
+    if (Number.isNaN(client)) continue;
+
+    const current = counts.get(client);
+    if (current) {
+      current.count += 1;
+    } else {
+      counts.set(client, { client, count: 1 });
+    }
+  }
+
+  return counts;
+}
+
+function recurringClientSincePucharses(sales) {
+  const recurring = [];
+
+  for (const { client, count } of sales.values()) {
+    if (count > 1) recurring.push(client);
+  }
+
+  return recurring;
+}
+
+function recurringClientsMap(sales) {
+  return recurringClientSincePucharses(pucharsesByClient(sales));
 }
 
 module.exports = {
@@ -444,4 +504,6 @@ module.exports = {
   recurringClients,
   totalCityChain,
   totalCitySinglePass,
+  recurringClientSet,
+  recurringClientsMap,
 };
