@@ -2,61 +2,31 @@
  * ======= BLOCK FOR AUXILIARY FUNCTIONS =======
  */
 
-/**
- * Normalizes text for case- and accent-insensitive comparisons.
- * @param {*} text - Value to normalize.
- * @returns {string} Trimmed, lowercase text without diacritics, or an empty string when input is not a string.
- */
 function normalizeText(text) {
   if (typeof text !== 'string') return ''
   return text.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
 }
 
-/**
- * Checks whether a sale has valid quantity and price values.
- * @param {Object} sale - Sale record to validate.
- * @returns {boolean} True when quantity is greater than zero and both quantity and price are finite numbers.
- */
 function isValidSale(sale) {
   return quantity(sale) > 0 && Number.isFinite(quantity(sale)) && Number.isFinite(price(sale));
 }
 
-/**
- * Calculates the monetary value of a sale.
- * @param {Object} sale - Sale record containing amount and price.
- * @returns {number} Total value for the sale.
- */
 function salePrice(sale) {
   return quantity(sale) * price(sale);
 }
 
-/**
- * Gets the numeric quantity from a sale record.
- * @param {Object} sale - Sale record containing amount.
- * @returns {number} Finite quantity, or 0 when missing or invalid.
- */
 function quantity(sale) {
   if (!sale) return 0;
   const amount = Number(sale.amount);
   return Number.isFinite(amount) ? amount : 0;
 }
 
-/**
- * Gets the numeric unit price from a sale record.
- * @param {Object} sale - Sale record containing price.
- * @returns {number} Finite price, or 0 when missing or invalid.
- */
 function price(sale) {
   if (!sale) return 0;
   const price = Number(sale.price);
   return Number.isFinite(price) ? price : 0;
 }
 
-/**
- * Counts how many sales are valid.
- * @param {Array<Object>} sales - Sales records to evaluate.
- * @returns {number} Number of valid sales.
- */
 function countValidSales(sales) {
   let valid = 0;
   for (const sale of sales) {
@@ -69,11 +39,6 @@ function countValidSales(sales) {
  * ======= BLOCK FOR UNITS =======
  */
 
-/**
- * Calculates total sold units using a loop.
- * @param {Array<Object>} sales - Sales records to process.
- * @returns {number} Total units from valid sales.
- */
 function unitsSold(sales) {
   let units = 0;
   for (const sale of sales) {
@@ -83,11 +48,6 @@ function unitsSold(sales) {
   return units;
 }
 
-/**
- * Calculates total sold units using array methods.
- * @param {Array<Object>} sales - Sales records to process.
- * @returns {number} Total units from valid sales.
- */
 function unitSoldM(sales) {
   return sales.reduce((acc, sale) => {
     if (!isValidSale(sale)) return acc
@@ -95,11 +55,6 @@ function unitSoldM(sales) {
   }, 0)
 }
 
-/**
- * Groups sold units by normalized product name.
- * @param {Array<Object>} sales - Sales records to process.
- * @returns {Object<string, number>} Object mapping original product names to sold units.
- */
 function unitsPerProcduct(sales) {
   const totals = new Map();
   for (const sale of sales) {
@@ -123,12 +78,6 @@ function unitsPerProcduct(sales) {
   return result
 }
 
-/**
- * Returns top products ranked by total sold value.
- * @param {Array<Object>} sales - Sales records to process.
- * @param {number} k - Maximum number of products to return.
- * @returns {Array<{product: string, value: number}>} Top products sorted by value descending.
- */
 function topProductsPerValue(sales, k) {
   const limit = Number(k);
   if (!Number.isFinite(limit) || limit <= 0) return [];
@@ -158,11 +107,6 @@ function topProductsPerValue(sales, k) {
  * ======= BLOCK FOR TOTALS =======
  */
 
-/**
- * Calculates total sold value using a loop.
- * @param {Array<Object>} sales - Sales records to process.
- * @returns {number} Total monetary value from valid sales.
- */
 function totalSold(sales) {
   let total = 0;
   for (const sale of sales) {
@@ -172,11 +116,6 @@ function totalSold(sales) {
   return total;
 }
 
-/**
- * Calculates total sold value using array methods.
- * @param {Array<Object>} sales - Sales records to process.
- * @returns {number} Total monetary value from valid sales.
- */
 function totalSoldM(sales) {
   let total = sales.reduce((acc, sale) => {
     if (!isValidSale(sale)) return acc;
@@ -185,11 +124,6 @@ function totalSoldM(sales) {
   return total;
 }
 
-/**
- * Groups total sold value by normalized city name.
- * @param {Array<Object>} sales - Sales records to process.
- * @returns {Object<string, number>} Object mapping original city names to total sold value.
- */
 function totalByCity(sales) {
   const cityTotals = new Map();
   for (const sale of sales) {
@@ -217,12 +151,6 @@ function totalByCity(sales) {
  * ======= BLOCK FOR SALES BY CITY =======
 */
 
-/**
- * Calculates total sold value for a specific city using a loop.
- * @param {Array<Object>} sales - Sales records to process.
- * @param {string} city - City name to match.
- * @returns {number} Total sold value for the requested city.
- */
 function salesByCity(sales, city) {
   const normalizedCity = normalizeText(city);
   if (normalizedCity === '') return 0;
@@ -236,12 +164,6 @@ function salesByCity(sales, city) {
   return total;
 }
 
-/**
- * Calculates total sold value for a specific city using array methods.
- * @param {Array<Object>} sales - Sales records to process.
- * @param {string} city - City name to match.
- * @returns {number} Total sold value for the requested city.
- */
 function saleByCityM(sales, city) {
   const normalizedCity = normalizeText(city)
   if (normalizedCity === '') return 0;
@@ -277,12 +199,6 @@ function totalCitySinglePass(sales, city) {
  * ======= BLOCK FOR SALES BY DATE =======
  */
 
-/**
- * Builds a summary for sales on a specific date.
- * @param {Array<Object>} sales - Sales records to process.
- * @param {string} date - Target date in YYYY-MM-DD format.
- * @returns {{date: string, salesCount: number, units: number, total: number}} Daily sales summary.
- */
 function salesOfTheDay(sales, date) {
   const targetDate = typeof date === 'string' ? date.trim() : '';
   const daySales = sales.filter(
@@ -301,11 +217,6 @@ function salesOfTheDay(sales, date) {
  * ======= BLOCK FOR OTHERS =======
 */
 
-/**
- * Finds the valid sale with the highest monetary value.
- * @param {Array<Object>} sales - Sales records to process.
- * @returns {Object|null} The highest-value sale, or null when no valid sale exists.
- */
 function wholesale(sales) {
   let highestSale = null;
   let highestValue = 0;
@@ -320,11 +231,6 @@ function wholesale(sales) {
   return highestSale;
 }
 
-/**
- * Calculates the average ticket value across valid sales.
- * @param {Array<Object>} sales - Sales records to process.
- * @returns {number} Average ticket value, or 0 when there are no valid sales.
- */
 function averageTicket(sales) {
   let total = 0;
   let valid = 0;
@@ -626,5 +532,5 @@ module.exports = {
   giftCombo,
   giftComboMap,
   topProductPerCity,
-  firstSingleClient,
+  firstUniqueClient,
 };

@@ -541,13 +541,11 @@ The trade-off is favorable for this project because the requirement is response 
 
 ### Minireto 10
 
-#### Complexity and rationale
+#### Complexity
 
-Brute force **giftCombo(catalog, value)**
-
-- **Time: O(p²)**, where `p` is the number of catalog products. The outer loop runs `p` times and the inner loop runs `p - i - 1` times, so it performs `p(p - 1)/2` pair checks. Each check is O(1).
-- **Space: O(k)** for the returned matches; the loops themselves use O(1) extra space. Worst case, `k = O(p²)` when every pair matches.
-- With the 8-product catalog: `8 × 7 / 2 = 28` checks and one result — `Origen Huila 500 g + Origen Sierra 500 g` (`42000 + 45000 = 87000`).
-- The `i < j` loop avoids reversed duplicates, and `first.product === second.product` enforces the "two distinct products" rule from the brief.
-- The `Array.isArray` / `Number.isFinite` guard follows the defensive style already used.
-- This is the brute-force baseline; the later key-value version should reduce time to O(p).
+| Function | Complexity | Justification
+| --- | --- | --- |
+| `firstUniqueClient(sales)` | O(n) | pasada 1 cuenta en Map; pasada 2 devuelve el primero con count 1. EN el mejor de los casos O(1) si el primero es unico |
+| `topProductPerCity(sales)` | O(p²) | Pasada 1 agrupa validadndo y normalizando; pasada 2 recorre ciudades y sus productos para el maximo. |
+| `giftCombo(catalog, value)` | O(p²) | Comparacón de i < j; cada comparación es O(1) |
+| `giftComboMap(catalog, value)` | O(p) | Una pasada con has/get/set amortizado O(1); retorna anticipadamente. |
