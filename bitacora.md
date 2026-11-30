@@ -538,3 +538,16 @@ The brute-force version spends almost no extra memory: it only stores codes once
 The optimized versions build a small index of clients during one pass. That index costs memory: up to one entry per distinct client, so O(u) space, which is O(n) in the worst case when every sale has a different client. The Set version needs two sets; the Map version needs one map plus the final array, and each map entry stores the original client value with its count so the output keeps the same values and order.
 
 The trade-off is favorable for this project because the requirement is response time. At 100,000 sales, the brute-force version is estimated at about 69 seconds, while the Set and Map versions ran in about 10 ms. The extra memory is proportional to distinct clients, not to whole sale objects, and the generator keeps the client pool well below `n`. If memory were the strictest constraint and repeats were rare, brute force would use less memory, but it is not usable for the scale.
+
+### Minireto 10
+
+#### Complexity and rationale
+
+Brute force **giftCombo(catalog, value)**
+
+- **Time: O(p²)**, where `p` is the number of catalog products. The outer loop runs `p` times and the inner loop runs `p - i - 1` times, so it performs `p(p - 1)/2` pair checks. Each check is O(1).
+- **Space: O(k)** for the returned matches; the loops themselves use O(1) extra space. Worst case, `k = O(p²)` when every pair matches.
+- With the 8-product catalog: `8 × 7 / 2 = 28` checks and one result — `Origen Huila 500 g + Origen Sierra 500 g` (`42000 + 45000 = 87000`).
+- The `i < j` loop avoids reversed duplicates, and `first.product === second.product` enforces the "two distinct products" rule from the brief.
+- The `Array.isArray` / `Number.isFinite` guard follows the defensive style already used.
+- This is the brute-force baseline; the later key-value version should reduce time to O(p).

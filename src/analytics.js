@@ -484,6 +484,123 @@ function recurringClientsMap(sales) {
   return recurringClientSincePucharses(pucharsesByClient(sales));
 }
 
+function giftCombo(catalog, value) {
+  const target = Number(value)
+  if (!Array.isArray(catalog) || !Number.isFinite(target)) return []
+
+  const combo = []
+  for (let i = 0; i < catalog.length; i++) {
+    for (let j = i + 1; j < catalog.length; j++) {
+      const first = catalog[i]
+      const second = catalog[j]
+      const priceA = Number(first.price)
+      const priceB = Number(second.price)
+
+      if (!Number.isFinite(priceA) || !Number.isFinite(priceB)) continue
+      if (first.product === second.product) continue
+
+      if (priceA + priceB === target) {
+        combo.push({
+          productA: first.product,
+          productB: second.product,
+          value: priceA + priceB,
+        });
+      }
+
+    }
+  }
+  return combo
+}
+
+function giftComboMap(catalog, value) {
+  const target = Number(value)
+  if (!Array.isArray(catalog) || !Number.isFinite(target)) return null
+
+  const seen = new Map()
+  for (const item of catalog) {
+    if (typeof item.product !== 'string') continue
+    const price = Number(item.price)
+    if (!Number.isFinite(price)) continue
+
+    const complement = target - price
+    if (seen.has(complement)) {
+      const match = seen.get(complement)
+      if (match !== item.product) {
+        return {
+          productA: match,
+          productB: item.product,
+          value: complement + price
+        }
+      }
+    }
+    seen.set(price, item.product)
+  }
+  return null
+}
+
+function topProductPerCity(sales) {
+  if (!Array.isArray(sales)) return {};
+
+  const byCity = new Map();
+  for (const sale of sales) {
+    if (!isValidSale(sale)) continue;
+
+    const city = typeof sale.city === 'string' ? sale.city : '';
+    const normalizedCity = normalizeText(city);
+    if (normalizedCity === '') continue;
+
+    const product = typeof sale.product === 'string' ? sale.product : '';
+    const normalizedProduct = normalizeText(product);
+    if (normalizedProduct === '') continue;
+
+    let group = byCity.get(normalizedCity);
+    if (!group) {
+      group = { city, products: new Map() };
+      byCity.set(normalizedCity, group);
+    }
+
+    let counter = group.products.get(normalizedProduct);
+    if (!counter) {
+      counter = { product, count: 0 };
+      group.products.set(normalizedProduct, counter);
+    }
+    counter.count += 1;
+  }
+
+  const result = {};
+  for (const { city, products } of byCity.values()) {
+    let winner = null;
+    for (const candidate of products.values()) {
+      if (winner === null || candidate.count > winner.count) {
+        winner = candidate;
+      }
+    }
+    if (winner !== null) {
+      result[city] = { product: winner.product, count: winner.count };
+    }
+  }
+  return result;
+}
+
+function firstUniqueClient(sales) {
+  if (!Array.isArray(sales)) return null
+
+  const counts = new Map()
+  for (const sale of sales) {
+    const client = sale.client
+    if (Number.isNaN(client)) continue
+    counts.set(client, (counts.get(client) || 0) + 1)
+  }
+
+  for (const sale of sales) {
+    const client = sale.client
+    if (Number.isNaN(client)) continue
+    if (counts.get(client) === 1) return client
+  }
+
+  return null
+}
+
 module.exports = {
   totalSold,
   totalByCity,
@@ -506,4 +623,8 @@ module.exports = {
   totalCitySinglePass,
   recurringClientSet,
   recurringClientsMap,
+  giftCombo,
+  giftComboMap,
+  topProductPerCity,
+  firstSingleClient,
 };

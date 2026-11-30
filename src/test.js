@@ -2,6 +2,7 @@
  * Manual test script for analytics functions and edge cases.
  */
 const { sales } = require('./data');
+const { catalog } = require('./catalog');
 const { salesGenerator } = require('./generator');
 const {
   totalSold,
@@ -15,6 +16,8 @@ const {
   totalCitySinglePass,
   recurringClientSet,
   recurringClientsMap,
+  giftCombo,
+  giftComboMap,
 } = require('./analytics');
 
 const cases = [
@@ -151,18 +154,42 @@ const checks = [
     recurringClients(clients(NaN, NaN)).length === 0,
   ],
   [
-       'recurringClientSet keeps first-occurrence order and skips NaN',
+    'recurringClientSet keeps first-occurrence order and skips NaN',
     JSON.stringify(recurringClientSet(clients('A', 'B', 'B', 'A', NaN, NaN))) === JSON.stringify(['A', 'B']),
   ],
-    [
+  [
     'three recurring versions agree on Day 1 sales (sorted)',
     sameClientsSorted(recurringClients(sales), recurringClientSet(sales)) &&
-      sameClientsSorted(recurringClients(sales), recurringClientsMap(sales)),
+    sameClientsSorted(recurringClients(sales), recurringClientsMap(sales)),
   ],
   [
     'three recurring versions agree on 5000 generated sales (sorted)',
     sameClientsSorted(recurringClients(generatedSales), recurringClientSet(generatedSales)) &&
-      sameClientsSorted(recurringClients(generatedSales), recurringClientsMap(generatedSales)),
+    sameClientsSorted(recurringClients(generatedSales), recurringClientsMap(generatedSales)),
+  ],
+  [
+    'giftComboMap(catalog, 87000) = Huila 500 g + Sierra 500 g',
+    JSON.stringify(giftComboMap(catalog, 87000)) ===
+    JSON.stringify({
+      productA: 'Origen Huila 500 g',
+      productB: 'Origen Sierra 500 g',
+      value: 87000,
+    }),
+  ],
+  [
+    'giftComboMap(catalog, 61000) = Nariño 250 g + Taza de cerámica',
+    JSON.stringify(giftComboMap(catalog, 61000)) ===
+    JSON.stringify({
+      productA: 'Origen Nariño 250 g',
+      productB: 'Taza de cerámica',
+      value: 61000,
+    }),
+  ],
+  ['giftComboMap(catalog, 100000) = null', giftComboMap(catalog, 100000) === null],
+  [
+    'brute force and Map versions agree for 87000 and 61000',
+    JSON.stringify(giftCombo(catalog, 87000)) === JSON.stringify([giftComboMap(catalog, 87000)]) &&
+    JSON.stringify(giftCombo(catalog, 61000)) === JSON.stringify([giftComboMap(catalog, 61000)]),
   ],
 ];
 
