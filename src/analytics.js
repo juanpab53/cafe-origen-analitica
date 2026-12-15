@@ -517,82 +517,103 @@ function firstUniqueClient(sales) {
   return null;
 }
 
-function bestGrossWeek(days, k) {
-  if (!Array.isArray(days) || !Number.isInteger(k) || k <= 0 || k > days.length) return null
+/**
+ * Brute force: sums each window of k days from scratch.
+ * Time: O(n*k). Extra space: O(1).
+ */
+function bruteForceBestWeek(days, k) {
+  if (!Array.isArray(days) || !Number.isInteger(k) || k <= 0 || k > days.length) return null;
 
-  let best = -Infinity
+  let bestTotal = -Infinity;
+  let bestStart = 0;
   for (let start = 0; start + k <= days.length; start++) {
-    let sum = 0
+    let sum = 0;
     for (let offset = 0; offset < k; offset++) {
-      const value = Number(days[start + offset])
-      if (Number.isFinite(value)) sum += value
+      const value = Number(days[start + offset]);
+      if (Number.isFinite(value)) sum += value;
     }
-    if (sum > best) best = sum
+    if (sum > bestTotal) {
+      bestTotal = sum;
+      bestStart = start;
+    }
   }
-  return best
+  return { start: bestStart, total: bestTotal };
 }
 
-function bestWeek(days, k) {
-  if (!Array.isArray(days) || !Number.isInteger(k) || k <= 0 || k > days.length) return null
+function bestGrossWeek(days, k) {
+  const result = bruteForceBestWeek(days, k);
+  return result ? result.total : null;
+}
 
-  let sum = 0
+/**
+ * Sliding window of fixed size k: adds entering day and subtracts leaving day.
+ * Time: O(n). Extra space: O(1).
+ */
+function bestWeek(days, k) {
+  if (!Array.isArray(days) || !Number.isInteger(k) || k <= 0 || k > days.length) return null;
+
+  let sum = 0;
   for (let i = 0; i < k; i++) {
-    const value = Number(days[i])
-    if (Number.isFinite(value)) sum += value
+    const value = Number(days[i]);
+    if (Number.isFinite(value)) sum += value;
   }
 
-  let best = sum
-  let start = 0
+  let bestTotal = sum;
+  let bestStart = 0;
 
   for (let i = k; i < days.length; i++) {
-    const enter = Number(days[i])
-    const exit = Number(days[i - k])
-    if (Number.isFinite(enter)) sum += enter
-    if (Number.isFinite(exit)) sum -= exit
-    if (sum > best) {
-      best = sum
-      start = i - k + 1
+    const entering = Number(days[i]);
+    const leaving = Number(days[i - k]);
+    if (Number.isFinite(entering)) sum += entering;
+    if (Number.isFinite(leaving)) sum -= leaving;
+    if (sum > bestTotal) {
+      bestTotal = sum;
+      bestStart = i - k + 1;
     }
   }
 
-  return { start, total: best }
+  return { start: bestStart, total: bestTotal };
 }
 
+/**
+ * Two pointers over prices sorted ascending. Returns the pair with the highest sum <= budget.
+ * Time: O(p log p) due to sort. Extra space: O(p) for sorted copy.
+ */
 function nearestPair(prices, budget) {
-  const limit = Number(budget)
-  if (!Array.isArray(prices) || !Number.isFinite(limit)) return null
+  const limit = Number(budget);
+  if (!Array.isArray(prices) || !Number.isFinite(limit)) return null;
 
   const items = prices
     .map((item) => {
-      if (typeof item === 'number') return { product: item, price: item }
+      if (typeof item === 'number') return { product: String(item), price: item };
       return {
-        product: item && item.product,
-        price: Number(item && item.price),
-      }
+        product: item?.product,
+        price: Number(item?.price),
+      };
     })
     .filter((item) => item.product != null && Number.isFinite(item.price))
-    .sort((a, b) => a.price - b.price)
+    .sort((a, b) => a.price - b.price);
 
-  let left = 0
-  let right = items.length - 1
-  let best = null
+  let left = 0;
+  let right = items.length - 1;
+  let best = null;
 
   while (left < right) {
-    const a = items[left]
-    const b = items[right]
-    const sum = a.price + b.price
+    const a = items[left];
+    const b = items[right];
+    const sum = a.price + b.price;
 
     if (sum <= limit) {
       if (best === null || sum > best.value) {
-        best = { productA: a.product, productB: b.product, value: sum }
+        best = { productA: a.product, productB: b.product, value: sum };
       }
-      left++
+      left++;
     } else {
-      right--
+      right--;
     }
   }
 
-  return best
+  return best;
 }
 
 module.exports = {
@@ -623,5 +644,6 @@ module.exports = {
   firstUniqueClient,
   nearestPair,
   bestWeek,
+  bruteForceBestWeek,
   bestGrossWeek,
 };

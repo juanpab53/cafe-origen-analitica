@@ -564,3 +564,66 @@ Catalog order used: Nariño 250g (26000), Huila 500g (42000), Sierra 500g (45000
 | 3 | Origen Sierra 500 g | 45000 | 42000 | Yes (`Huila 500g`) | return pair | `{26000 -> Nariño 250g, 42000 -> Huila 500g}` |
 
 Result: `{ productA: 'Origen Huila 500 g', productB: 'Origen Sierra 500 g', value: 87000 }` (or same two products; first is the seen complement).
+
+### Minireto 11
+
+#### Sliding window (fixed size) and two pointers
+
+Sacred data (`dailySales`, thousands of COP):
+
+```js
+const dailySales = [320, 410, 280, 390, 510, 620, 700, 300, 290, 450,
+  480, 530, 610, 680, 350, 330, 420, 470, 560, 640,
+  710, 380, 360, 440, 500, 590, 650, 720, 400, 370];
+```
+
+#### `bruteForceBestWeek(days, k)` (brute force)
+
+For each possible start it sums `k` days from zero.
+
+#### `bestWeek(days, k)` (sliding window)
+
+It computes the first window once, then slides: `newSum = previousSum + enteringDay - leavingDay`. Each day enters the window once and leaves once, so total work is linear. `O(n)`.
+
+First 3 windows (`k=7`, 0-based start index):
+
+| Window | Start index | Days (indices) | Calculation | Total |
+| ---: | ---: | --- | --- | ---: |
+| 1 | 0 | 0-6 | `320+410+280+390+510+620+700` | 3230 |
+| 2 | 1 | 1-7 | `3230 - 320 + 300` | 3210 |
+| 3 | 2 | 2-8 | `3210 - 410 + 290` | 3090 |
+
+Result for September (`k=7`): `start = 23` (0-based, day 24 in the list), `total = 3670`.
+
+#### Verification and timing (same dataset / 100000 random days)
+
+- `bruteForceBestWeek(dailySales, 7)` and `bestWeek(dailySales, 7)` both return `{ start: 23, total: 3670 }`.
+- Both also agree on 100000 random generated days (`k=7`).
+- Local timing from `node src/test.js` (ms, varies by machine/run): brute force September `0.038 ms`, sliding September `0.020 ms`; brute force 100000 days `0.723 ms`, sliding 100000 days `1.202 ms` (both O(n*k) with k=7 / O(n), same result).
+
+#### `nearestPair(prices, budget)` (two pointers)
+
+Sorts a copy of prices ascending (numeric), then uses `left` at start and `right` at end:
+
+- if `sum > budget`, move `right--` to reduce sum.
+- if `sum <= budget`, record candidate if it is closest/largest valid sum, then move `left++` to try to get closer without exceeding budget.
+
+Never returns a pair above budget; returns `null` when there is no valid pair. Sorting dominates: `O(p log p)` time, `O(p)` extra space for the sorted copy; the two-pointer scan is `O(p)`.
+
+Tests: budget `100000 -> {Filtros de papel x100, Origen Huila 1 kg, 97000}`, `140000 -> {Origen Sierra 500 g, Prensa francesa, 140000}`, `40000 -> null`.
+
+#### Two-pointer trace (budget = 100000)
+
+Catalog sorted by price: 18000 (Filtros), 26000 (Nariño 250g), 35000 (Taza), 42000 (Huila 500g), 45000 (Sierra 500g), 79000 (Huila 1kg), 95000 (Prensa), 120000 (Molino).
+
+| Step | Left (product, price) | Right (product, price) | Sum | <= 100000? | Action | Best |
+| ---: | --- | --- | ---: | --- | --- | --- |
+| 1 | Filtros, 18000 | Molino, 120000 | 138000 | No | sum too high, move `right--` | `null` |
+| 2 | Filtros, 18000 | Prensa, 95000 | 113000 | No | sum too high, move `right--` | `null` |
+| 3 | Filtros, 18000 | Huila 1kg, 79000 | 97000 | Yes | valid candidate (best so far), move `left++` to try closer | `Filtros + Huila 1kg = 97000` |
+| 4 | Nariño 250g, 26000 | Huila 1kg, 79000 | 105000 | No | sum too high, move `right--` | `Filtros + Huila 1kg = 97000` |
+| 5 | Nariño 250g, 26000 | Sierra 500g, 45000 | 71000 | Yes | valid but smaller than 97000, move `left++` | `Filtros + Huila 1kg = 97000` |
+| 6 | Taza, 35000 | Sierra 500g, 45000 | 80000 | Yes | valid but smaller than 97000, move `left++` | `Filtros + Huila 1kg = 97000` |
+| 7 | Huila 500g, 42000 | Sierra 500g, 45000 | 87000 | Yes | valid but smaller than 97000, move `left++` | `Filtros + Huila 1kg = 97000` |
+
+Pointers cross (`left >= right`), stop. Result: `{ productA: 'Filtros de papel x100', productB: 'Origen Huila 1 kg', value: 97000 }`.

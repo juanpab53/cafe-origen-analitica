@@ -22,6 +22,7 @@ const {
   firstUniqueClient,
   nearestPair,
   bestWeek,
+  bruteForceBestWeek,
   bestGrossWeek,
 } = require('./analytics');
 
@@ -40,6 +41,8 @@ const dailySales = [
   480, 530, 610, 680, 350, 330, 420, 470, 560, 640,
   710, 380, 360, 440, 500, 590, 650, 720, 400, 370,
 ];
+
+const randomDailySales100k = Array.from({ length: 100000 }, () => Math.floor(Math.random() * 1000));
 
 const random100k = [];
 for (let i = 0; i < 100000; i++) {
@@ -239,24 +242,36 @@ const checks = [
     }),
   ],
   ['topProductPerCity([]) = {}', JSON.stringify(topProductPerCity([])) === '{}'],
-  ['bestGrossWeek(dailySales, 7) = 3670', bestGrossWeek(dailySales, 7) === 3670],
   [
-    'bestGrossWeek(dailySales, 7) = { start: 23, total: 3670 }',
+    'bruteForceBestWeek(dailySales, 7) = { start: 23, total: 3670 }',
+    JSON.stringify(bruteForceBestWeek(dailySales, 7)) === JSON.stringify({ start: 23, total: 3670 }),
+  ],
+  [
+    'bestWeek(dailySales, 7) = { start: 23, total: 3670 }',
     JSON.stringify(bestWeek(dailySales, 7)) === JSON.stringify({ start: 23, total: 3670 }),
   ],
   [
-    'week implementations agree on September',
-    bestGrossWeek(dailySales, 7) === bestWeek(dailySales, 7).total,
+    'brute force and sliding window agree on September (k=7)',
+    JSON.stringify(bruteForceBestWeek(dailySales, 7)) === JSON.stringify(bestWeek(dailySales, 7)),
   ],
+  ['bestGrossWeek(dailySales, 7) = 3670', bestGrossWeek(dailySales, 7) === 3670],
   ['bestGrossWeek(dailySales, 1) = 720', bestGrossWeek(dailySales, 1) === 720],
   ['bestGrossWeek(dailySales, 30) = 14460', bestGrossWeek(dailySales, 30) === 14460],
   ['bestGrossWeek([], 7) = null', bestGrossWeek([], 7) === null],
   ['bestGrossWeek(dailySales, 0) = null', bestGrossWeek(dailySales, 0) === null],
   ['bestGrossWeek(dailySales, 31) = null', bestGrossWeek(dailySales, 31) === null],
   ['bestGrossWeek(dailySales, 7.5) = null', bestGrossWeek(dailySales, 7.5) === null],
+  ['bruteForceBestWeek([], 7) = null', bruteForceBestWeek([], 7) === null],
+  ['bruteForceBestWeek(dailySales, 0) = null', bruteForceBestWeek(dailySales, 0) === null],
+  ['bruteForceBestWeek(dailySales, 31) = null', bruteForceBestWeek(dailySales, 31) === null],
   ['bestWeek([], 7) = null', bestWeek([], 7) === null],
   ['bestWeek(dailySales, 0) = null', bestWeek(dailySales, 0) === null],
   ['bestWeek(dailySales, 31) = null', bestWeek(dailySales, 31) === null],
+  ['bestWeek(dailySales, 7.5) = null', bestWeek(dailySales, 7.5) === null],
+  [
+    'brute force and sliding window agree on 100000 random days (k=7)',
+    JSON.stringify(bruteForceBestWeek(randomDailySales100k, 7)) === JSON.stringify(bestWeek(randomDailySales100k, 7)),
+  ],
   [
     'nearestPair(catalog, 100000) = Filters + Huila 1 kg',
     JSON.stringify(nearestPair(catalog, 100000)) ===
@@ -267,7 +282,7 @@ const checks = [
     }),
   ],
   [
-    'nearesrPair(catalog, 140000) = Sierra + Prensa',
+    'nearestPair(catalog, 140000) = Sierra + Prensa',
     JSON.stringify(nearestPair(catalog, 140000)) ===
     JSON.stringify({
       productA: 'Origen Sierra 500 g',
@@ -289,4 +304,21 @@ for (const [description, passed] of checks) {
   if (!passed) failures++;
 }
 console.log(`\n${checks.length - failures}/${checks.length} checks passed.`);
+
+function measureMs(label, fn) {
+  const start = process.hrtime.bigint();
+  const result = fn();
+  const ms = Number(process.hrtime.bigint() - start) / 1e6;
+  console.log(`${label}: ${ms.toFixed(3)} ms`);
+  return result;
+}
+
+console.log('\n=== bestWeek timing (k=7) ===');
+const bruteSeptember = measureMs('bruteForceBestWeek dailySales', () => bruteForceBestWeek(dailySales, 7));
+const slidingSeptember = measureMs('bestWeek dailySales', () => bestWeek(dailySales, 7));
+console.log(`September best week: start=${slidingSeptember.start}, total=${slidingSeptember.total}`);
+const brute100k = measureMs('bruteForceBestWeek 100000 days', () => bruteForceBestWeek(randomDailySales100k, 7));
+const sliding100k = measureMs('bestWeek 100000 days', () => bestWeek(randomDailySales100k, 7));
+console.log(`100000 days agree: ${JSON.stringify(brute100k) === JSON.stringify(sliding100k)}`);
+
 if (failures > 0) process.exitCode = 1;
