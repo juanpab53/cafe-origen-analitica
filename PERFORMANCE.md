@@ -111,6 +111,35 @@ Target: `recurringClients`, the function with the highest risk.
 
 **Details to keep.** The replacement must preserve the current output order (codes in the order their second purchase is found), must not repeat a code, and must keep the same behaviour for missing or non-string client codes. This is a design note only: v0.2 leaves `recurringClients` unchanged; the replacement belongs to Day 3.
 
+## v1.0 added functions (complexity)
+
+Assumptions: `n` = sales, `p` = catalog products, `u` = distinct clients, `k` = window size.
+
+| Function | Time complexity | Extra space | Notes |
+| --- | --- | --- | --- |
+| `giftCombo(catalog, value)` | O(p^2) | O(1) | Brute force: checks every pair (`i < j`). |
+| `giftComboMap(catalog, value)` | O(p) avg | O(p) | One pass with `Map`; checks `complement = value - price`. |
+| `topProductPerCity(sales)` | O(n) | O(n) worst case | Frequency count by city/product using Maps. |
+| `firstUniqueClient(sales)` | O(n) | O(u) | Two passes + `Map` count. |
+| `recurringClientSet(sales)` | O(n) | O(u) | Set of seen + Set of recurring. |
+| `recurringClientsMap(sales)` | O(n) | O(u) | Map count + result; used by final report. |
+| `bruteForceBestWeek(days, k)` | O(n*k) | O(1) | Recomputes each window from scratch. |
+| `bestWeek(days, k)` | O(n) | O(1) | Sliding fixed window: add entering, subtract leaving. |
+| `nearestPair(prices, budget)` | O(p log p) | O(p) | Numeric sort dominates; two-pointer scan is O(p). |
+
+All functions used by the final v1.0 report are non-quadratic (`O(n)`, `O(n + p log p)`, or `O(p log p)` on the small fixed catalog).
+
+## v0.1 vs v1.0 report timing (real measurements)
+
+Method: Node.js on a local machine; `process.hrtime.bigint()` was used to calculate the median of 5 runs, utilizing the same dataset generated for each size (10,000 and 100,000 sales via `salesGenerator`, with random dates corresponding to September 2026). The original version 0.1 did not support the `n` argument and only generated the sections corresponding to "Day 1"; to ensure a fair comparison based on size, the equivalent workload for version 0.1 (limited to the original sections and functions) was measured using the same datasets. Version 1.0 was evaluated by executing the full command to generate the report.
+
+| Version | Command / workload | 10,000 sales (median) | 100,000 sales (median) | Notes |
+| --- | --- | ---: | ---: | --- |
+| v0.1 | original report functions only (`totalSold`, `unitsSold`, `averageTicket`, `wholesale`, `totalByCity`, `unitsPerProcduct`, `topProductsPerValue`, `salesOfTheDay` x2) | 9.19 ms | 86.90 ms | Original v0.1 CLI did not accept `n`; measurement uses same functions over generated n sales. |
+| v1.0 | `node src/report.js 10000` / `node src/report.js 100000` | 60.65 ms (end-to-end) | 263.27 ms (end-to-end) | Includes new sections (recurring clients, top product by city, gift combo, coupon client, best week), random-date generated data, and console rendering. |
+
+End-to-end v1.0 report: Day 1 `20.03 ms`; 10,000 `60.65 ms`; 100,000 `263.27 ms` (< 5 s). The v1.0 workload does more analysis than v0.1 but remains linear-time and within target.
+
 ## OBSERVATIONS
 
 `totalByCity` and `unitsPerProcduct` are listed as O(n) space, but the justification says the result holds "one entry per distinct city/product". That is O(c) / O(p) where c and p are the number of distinct keys, not O(n). With the test data (4 cities) it is effectively O(1). Worst case O(n) only if every sale has a distinct key.

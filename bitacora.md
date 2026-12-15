@@ -627,3 +627,35 @@ Catalog sorted by price: 18000 (Filtros), 26000 (Nariño 250g), 35000 (Taza), 42
 | 7 | Huila 500g, 42000 | Sierra 500g, 45000 | 87000 | Yes | valid but smaller than 97000, move `left++` | `Filtros + Huila 1kg = 97000` |
 
 Pointers cross (`left >= right`), stop. Result: `{ productA: 'Filtros de papel x100', productB: 'Origen Huila 1 kg', value: 97000 }`.
+
+### Minireto 12 (cierre v1.0)
+
+#### What was built (MiniReto summary 1-12)
+
+1. **MiniReto 1 (data exploration):** loaded Day 1 sales dataset and explored structure/records.
+2. **MiniReto 2 (base metrics):** implemented core metrics (`totalSold`, `unitsSold`, `averageTicket`, `wholesale`, `salesByCity`) with validation.
+3. **MiniReto 3 (grouping):** added grouped analytics (`totalByCity`, `unitsPerProcduct`, `topProductsPerValue`) and normalization.
+4. **MiniReto 4 (report/checks):** built CLI report and consistency/test scripts for reproducible checks.
+5. **MiniReto 5 (methods/verification):** compared loop vs array-method implementations (`verify.js`) and kept equivalent results.
+6. **MiniReto 6 (instrumentation/measurement):** measured operations/time and documented growth in `PERFORMANCE.md`.
+7. **MiniReto 7 (city implementations):** compared multiple city-total implementations (chain/single-pass/filter+reduce) and selected single-pass as preferred.
+8. **MiniReto 8 (performance report):** formalized performance evidence and optimization plan.
+9. **MiniReto 9 (recurring clients):** brute-force recurring clients, then optimized with Set/Map (`O(n)`).
+10. **MiniReto 10 (catalog combos/frequency/unique):** `giftCombo` brute force + `giftComboMap` (complement Map), `topProductPerCity`, `firstUniqueClient`, with complexity table and 87000 trace.
+11. **MiniReto 11 (window/two pointers):** `bruteForceBestWeek` vs `bestWeek` (sliding window) and `nearestPair` (sorted two pointers), with traces and timings.
+12. **MiniReto 12 (delivery v1.0):** integrated optimized report (`node src/report.js [n]`), random-date generator for realistic data, v0.1 vs v1.0 measurements, product README, and final bitacora.
+
+#### Optimization strategy (by case)
+
+- **Validation + normalization once per value:** avoid invalid data and group city/product variants safely.
+- **Single-pass accumulation:** totals/counters use O(1) extra state when possible.
+- **Map/Set lookup (average O(1)):** replaced repeated searches/pair scans (`recurringClients`, `giftComboMap`, `topProductPerCity`, `firstUniqueClient`).
+- **Sliding fixed window:** `bestWeek` reuses previous sum (`+entering -leaving`) instead of recomputing each window (`O(n)` vs `O(n*k)`).
+- **Two pointers after numeric sort:** `nearestPair` moves pointers by sum vs budget (`O(p log p)` total, sort dominates).
+- **Realistic generated data:** generator now emits random September 2026 dates per sale (no static date).
+
+#### Delivery notes
+
+- The final report uses optimized/non-quadratic functions; brute-force versions remain for comparison/tests.
+- `node src/report.js 100000` runs under 5 seconds locally (measured ~263 ms end-to-end).
+- Commit history was not rewritten to force "one commit per MiniReto"; this is an accepted process debt (as agreed).
