@@ -18,6 +18,11 @@ const {
   recurringClientsMap,
   giftCombo,
   giftComboMap,
+  topProductPerCity,
+  firstUniqueClient,
+  nearestPair,
+  bestWeek,
+  bestGrossWeek,
 } = require('./analytics');
 
 const cases = [
@@ -30,14 +35,20 @@ const clients = (...codes) => codes.map((client, id) => ({ id: id + 1, client })
 
 const generatedSales = salesGenerator(5000);
 
+const dailySales = [
+  320, 410, 280, 390, 510, 620, 700, 300, 290, 450,
+  480, 530, 610, 680, 350, 330, 420, 470, 560, 640,
+  710, 380, 360, 440, 500, 590, 650, 720, 400, 370,
+];
+
+const random100k = [];
+for (let i = 0; i < 100000; i++) {
+  random100k.push(Math.floor(Math.random() * 1000));
+}
+
 const sameClientsSorted = (a, b) =>
   JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 
-/**
- * Builds a readable label for a sale result.
- * @param {Object|null} sale - Sale record or null.
- * @returns {string} Human-readable sale description.
- */
 function describeSale(sale) {
   return sale === null ? 'null' : `id ${sale.id} (${sale.amount * sale.price})`;
 }
@@ -54,6 +65,7 @@ for (const testCase of cases) {
     'salesByCity(Medellín)': salesByCity(testCase.data, 'Medellín'),
     totalByCity: JSON.stringify(totalByCity(testCase.data)),
     recurringClients: JSON.stringify(recurringClients(testCase.data)),
+    firstUniqueClient: firstUniqueClient(testCase.data),
   });
 }
 console.table(rows);
@@ -168,6 +180,25 @@ const checks = [
     sameClientsSorted(recurringClients(generatedSales), recurringClientsMap(generatedSales)),
   ],
   [
+    'giftCombo(catalog, 87000) brute force finds the matching pair',
+    JSON.stringify(giftCombo(catalog, 87000)) ===
+    JSON.stringify({
+      productA: 'Origen Huila 500 g',
+      productB: 'Origen Sierra 500 g',
+      value: 87000,
+    }),
+  ],
+  [
+    'giftCombo(catalog, 61000) brute force finds the matching pair',
+    JSON.stringify(giftCombo(catalog, 61000)) ===
+    JSON.stringify({
+      productA: 'Origen Nariño 250 g',
+      productB: 'Taza de cerámica',
+      value: 61000,
+    }),
+  ],
+  ['giftCombo(catalog, 100000) = null', giftCombo(catalog, 100000) === null],
+  [
     'giftComboMap(catalog, 87000) = Huila 500 g + Sierra 500 g',
     JSON.stringify(giftComboMap(catalog, 87000)) ===
     JSON.stringify({
@@ -188,8 +219,66 @@ const checks = [
   ['giftComboMap(catalog, 100000) = null', giftComboMap(catalog, 100000) === null],
   [
     'brute force and Map versions agree for 87000 and 61000',
-    JSON.stringify(giftCombo(catalog, 87000)) === JSON.stringify([giftComboMap(catalog, 87000)]) &&
-    JSON.stringify(giftCombo(catalog, 61000)) === JSON.stringify([giftComboMap(catalog, 61000)]),
+    JSON.stringify(giftCombo(catalog, 87000)) === JSON.stringify(giftComboMap(catalog, 87000)) &&
+    JSON.stringify(giftCombo(catalog, 61000)) === JSON.stringify(giftComboMap(catalog, 61000)),
+  ],
+  ['firstUniqueClient(sales) = C04', firstUniqueClient(sales) === 'C04'],
+  ['firstUniqueClient([]) = null', firstUniqueClient([]) === null],
+  [
+    'firstUniqueClient returns null when every client repeats',
+    firstUniqueClient(clients('A', 'B', 'A', 'B')) === null,
+  ],
+  [
+    'topProductPerCity(sales) picks the most frequent product per city',
+    JSON.stringify(topProductPerCity(sales)) ===
+    JSON.stringify({
+      'Medellín': { product: 'Origen Huila 500 g', count: 2 },
+      'Bogotá': { product: 'Origen Nariño 250 g', count: 3 },
+      'Cali': { product: 'Prensa francesa', count: 1 },
+      'Pereira': { product: 'Origen Huila 500 g', count: 1 },
+    }),
+  ],
+  ['topProductPerCity([]) = {}', JSON.stringify(topProductPerCity([])) === '{}'],
+  ['bestGrossWeek(dailySales, 7) = 3670', bestGrossWeek(dailySales, 7) === 3670],
+  [
+    'bestGrossWeek(dailySales, 7) = { start: 23, total: 3670 }',
+    JSON.stringify(bestWeek(dailySales, 7)) === JSON.stringify({ start: 23, total: 3670 }),
+  ],
+  [
+    'week implementations agree on September',
+    bestGrossWeek(dailySales, 7) === bestWeek(dailySales, 7).total,
+  ],
+  ['bestGrossWeek(dailySales, 1) = 720', bestGrossWeek(dailySales, 1) === 720],
+  ['bestGrossWeek(dailySales, 30) = 14460', bestGrossWeek(dailySales, 30) === 14460],
+  ['bestGrossWeek([], 7) = null', bestGrossWeek([], 7) === null],
+  ['bestGrossWeek(dailySales, 0) = null', bestGrossWeek(dailySales, 0) === null],
+  ['bestGrossWeek(dailySales, 31) = null', bestGrossWeek(dailySales, 31) === null],
+  ['bestGrossWeek(dailySales, 7.5) = null', bestGrossWeek(dailySales, 7.5) === null],
+  ['bestWeek([], 7) = null', bestWeek([], 7) === null],
+  ['bestWeek(dailySales, 0) = null', bestWeek(dailySales, 0) === null],
+  ['bestWeek(dailySales, 31) = null', bestWeek(dailySales, 31) === null],
+  [
+    'nearestPair(catalog, 100000) = Filters + Huila 1 kg',
+    JSON.stringify(nearestPair(catalog, 100000)) ===
+    JSON.stringify({
+      productA: 'Filtros de papel x100',
+      productB: 'Origen Huila 1 kg',
+      value: 97000,
+    }),
+  ],
+  [
+    'nearesrPair(catalog, 140000) = Sierra + Prensa',
+    JSON.stringify(nearestPair(catalog, 140000)) ===
+    JSON.stringify({
+      productA: 'Origen Sierra 500 g',
+      productB: 'Prensa francesa',
+      value: 140000,
+    }),
+  ],
+  ['nearestPair(catalog, 40000) = null', nearestPair(catalog, 40000) === null],
+  [
+    'nearestPair does not mutate the catalog',
+    catalog[0].product === 'Origen Nariño 250 g' && catalog[7].product === 'Molino manual',
   ],
 ];
 

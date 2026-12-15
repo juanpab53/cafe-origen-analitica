@@ -543,9 +543,24 @@ The trade-off is favorable for this project because the requirement is response 
 
 #### Complexity
 
-| Function | Complexity | Justification
-| --- | --- | --- |
-| `firstUniqueClient(sales)` | O(n) | pasada 1 cuenta en Map; pasada 2 devuelve el primero con count 1. EN el mejor de los casos O(1) si el primero es unico |
-| `topProductPerCity(sales)` | O(p²) | Pasada 1 agrupa validadndo y normalizando; pasada 2 recorre ciudades y sus productos para el maximo. |
-| `giftCombo(catalog, value)` | O(p²) | Comparacón de i < j; cada comparación es O(1) |
-| `giftComboMap(catalog, value)` | O(p) | Una pasada con has/get/set amortizado O(1); retorna anticipadamente. |
+Assumptions: `n` = sales, `p` = catalog products, `u` = distinct clients, `c` = distinct cities. Map `get/set/has` is O(1) on average.
+
+| Function | Time | Extra space | Justification |
+| --- | --- | --- | --- |
+| `giftCombo(catalog, value)` | O(p^2) | O(1) | Brute force checks every pair with nested loops (`i < j`); returns on first match. |
+| `giftComboMap(catalog, value)` | O(p) | O(p) | One pass stores seen prices in a Map and checks `complement = value - price`. |
+| `topProductPerCity(sales)` | O(n) | O(n) worst case | One pass groups sales by normalized city/product and counts frequencies with Maps; second pass scans grouped products to pick the max per city. |
+| `firstUniqueClient(sales)` | O(n) | O(u) | Pass 1 counts clients in a Map; pass 2 returns the first client in original order with count 1. |
+
+#### Optimized trace (`giftComboMap`, value = 87000)
+
+Catalog order used: Nariño 250g (26000), Huila 500g (42000), Sierra 500g (45000), Filters (18000), Mug (35000), Huila 1kg (79000), French press (95000), Manual grinder (120000).
+
+| Step | Product | Price | Complement (`87000-price`) | Complement in `seen`? | Action | `seen` (price -> product) |
+| ---: | --- | ---: | ---: | --- | --- | --- |
+| 0 | - | - | - | - | initial state | `{}` |
+| 1 | Origen Nariño 250 g | 26000 | 61000 | No | store price | `{26000 -> Nariño 250g}` |
+| 2 | Origen Huila 500 g | 42000 | 45000 | No | store price | `{26000 -> Nariño 250g, 42000 -> Huila 500g}` |
+| 3 | Origen Sierra 500 g | 45000 | 42000 | Yes (`Huila 500g`) | return pair | `{26000 -> Nariño 250g, 42000 -> Huila 500g}` |
+
+Result: `{ productA: 'Origen Huila 500 g', productB: 'Origen Sierra 500 g', value: 87000 }` (or same two products; first is the seen complement).

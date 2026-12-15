@@ -390,60 +390,66 @@ function recurringClientsMap(sales) {
   return recurringClientSincePucharses(pucharsesByClient(sales));
 }
 
+/**
+ * Brute-force: tries every product pair and returns the first pair that matches the target value.
+ * Time: O(p^2). Extra space: O(1).
+ */
 function giftCombo(catalog, value) {
-  const target = Number(value)
-  if (!Array.isArray(catalog) || !Number.isFinite(target)) return []
+  const target = Number(value);
+  if (!Array.isArray(catalog) || !Number.isFinite(target)) return null;
 
-  const combo = []
   for (let i = 0; i < catalog.length; i++) {
     for (let j = i + 1; j < catalog.length; j++) {
-      const first = catalog[i]
-      const second = catalog[j]
-      const priceA = Number(first.price)
-      const priceB = Number(second.price)
+      const first = catalog[i];
+      const second = catalog[j];
+      const priceA = Number(first?.price);
+      const priceB = Number(second?.price);
 
-      if (!Number.isFinite(priceA) || !Number.isFinite(priceB)) continue
-      if (first.product === second.product) continue
+      if (!Number.isFinite(priceA) || !Number.isFinite(priceB)) continue;
 
       if (priceA + priceB === target) {
-        combo.push({
+        return {
           productA: first.product,
           productB: second.product,
           value: priceA + priceB,
-        });
+        };
       }
-
     }
   }
-  return combo
+  return null;
 }
 
+/**
+ * Optimized with a Map of seen prices: checks complement (target - price) in one pass.
+ * Time: O(p) average. Extra space: O(p).
+ */
 function giftComboMap(catalog, value) {
-  const target = Number(value)
-  if (!Array.isArray(catalog) || !Number.isFinite(target)) return null
+  const target = Number(value);
+  if (!Array.isArray(catalog) || !Number.isFinite(target)) return null;
 
-  const seen = new Map()
+  const seen = new Map();
   for (const item of catalog) {
-    if (typeof item.product !== 'string') continue
-    const price = Number(item.price)
-    if (!Number.isFinite(price)) continue
+    const product = item?.product;
+    const price = Number(item?.price);
+    if (typeof product !== 'string' || !Number.isFinite(price)) continue;
 
-    const complement = target - price
+    const complement = target - price;
     if (seen.has(complement)) {
-      const match = seen.get(complement)
-      if (match !== item.product) {
-        return {
-          productA: match,
-          productB: item.product,
-          value: complement + price
-        }
-      }
+      return {
+        productA: seen.get(complement),
+        productB: product,
+        value: complement + price,
+      };
     }
-    seen.set(price, item.product)
+    seen.set(price, product);
   }
-  return null
+  return null;
 }
 
+/**
+ * Counts product frequency per city with Maps and returns the top product per city.
+ * Time: O(n). Extra space: O(n) worst case.
+ */
 function topProductPerCity(sales) {
   if (!Array.isArray(sales)) return {};
 
@@ -459,18 +465,18 @@ function topProductPerCity(sales) {
     const normalizedProduct = normalizeText(product);
     if (normalizedProduct === '') continue;
 
-    let group = byCity.get(normalizedCity);
-    if (!group) {
-      group = { city, products: new Map() };
-      byCity.set(normalizedCity, group);
+    let cityGroup = byCity.get(normalizedCity);
+    if (!cityGroup) {
+      cityGroup = { city, products: new Map() };
+      byCity.set(normalizedCity, cityGroup);
     }
 
-    let counter = group.products.get(normalizedProduct);
-    if (!counter) {
-      counter = { product, count: 0 };
-      group.products.set(normalizedProduct, counter);
+    const current = cityGroup.products.get(normalizedProduct);
+    if (current) {
+      current.count += 1;
+    } else {
+      cityGroup.products.set(normalizedProduct, { product, count: 1 });
     }
-    counter.count += 1;
   }
 
   const result = {};
@@ -488,23 +494,105 @@ function topProductPerCity(sales) {
   return result;
 }
 
+/**
+ * Returns the first client that appears exactly once, preserving sale order.
+ * Uses two passes and a Map. Time: O(n). Extra space: O(u).
+ */
 function firstUniqueClient(sales) {
-  if (!Array.isArray(sales)) return null
+  if (!Array.isArray(sales)) return null;
 
-  const counts = new Map()
+  const counts = new Map();
   for (const sale of sales) {
-    const client = sale.client
-    if (Number.isNaN(client)) continue
-    counts.set(client, (counts.get(client) || 0) + 1)
+    const client = sale?.client;
+    if (Number.isNaN(client)) continue;
+    counts.set(client, (counts.get(client) || 0) + 1);
   }
 
   for (const sale of sales) {
-    const client = sale.client
-    if (Number.isNaN(client)) continue
-    if (counts.get(client) === 1) return client
+    const client = sale?.client;
+    if (Number.isNaN(client)) continue;
+    if (counts.get(client) === 1) return client;
   }
 
-  return null
+  return null;
+}
+
+function bestGrossWeek(days, k) {
+  if (!Array.isArray(days) || !Number.isInteger(k) || k <= 0 || k > days.length) return null
+
+  let best = -Infinity
+  for (let start = 0; start + k <= days.length; start++) {
+    let sum = 0
+    for (let offset = 0; offset < k; offset++) {
+      const value = Number(days[start + offset])
+      if (Number.isFinite(value)) sum += value
+    }
+    if (sum > best) best = sum
+  }
+  return best
+}
+
+function bestWeek(days, k) {
+  if (!Array.isArray(days) || !Number.isInteger(k) || k <= 0 || k > days.length) return null
+
+  let sum = 0
+  for (let i = 0; i < k; i++) {
+    const value = Number(days[i])
+    if (Number.isFinite(value)) sum += value
+  }
+
+  let best = sum
+  let start = 0
+
+  for (let i = k; i < days.length; i++) {
+    const enter = Number(days[i])
+    const exit = Number(days[i - k])
+    if (Number.isFinite(enter)) sum += enter
+    if (Number.isFinite(exit)) sum -= exit
+    if (sum > best) {
+      best = sum
+      start = i - k + 1
+    }
+  }
+
+  return { start, total: best }
+}
+
+function nearestPair(prices, budget) {
+  const limit = Number(budget)
+  if (!Array.isArray(prices) || !Number.isFinite(limit)) return null
+
+  const items = prices
+    .map((item) => {
+      if (typeof item === 'number') return { product: item, price: item }
+      return {
+        product: item && item.product,
+        price: Number(item && item.price),
+      }
+    })
+    .filter((item) => item.product != null && Number.isFinite(item.price))
+    .sort((a, b) => a.price - b.price)
+
+  let left = 0
+  let right = items.length - 1
+  let best = null
+
+  while (left < right) {
+    const a = items[left]
+    const b = items[right]
+    const sum = a.price + b.price
+
+    if (sum <= limit) {
+      if (best === null || sum > best.value) {
+        best = { productA: a.product, productB: b.product, value: sum }
+      }
+      left++
+    } else {
+      right--
+    }
+  }
+
+  return best
 }
 
 module.exports = {
@@ -533,4 +621,7 @@ module.exports = {
   giftComboMap,
   topProductPerCity,
   firstUniqueClient,
+  nearestPair,
+  bestWeek,
+  bestGrossWeek,
 };
