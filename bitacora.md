@@ -473,3 +473,189 @@ The choice rests on what was already measured: one walk and no temporary arrays 
 Creation of `PERFORMANCE.md`: measured performance report and optimization plan.
 
 ## Miniretos 9-12
+
+### Minireto 9
+
+#### Understand
+
+- **Input**  
+  sales: an array of records, the only field used is `client`; `n = sales.length`.
+- **Output**  
+  an array of client values that ocurrence than once.
+- **Constraints**
+  - Comparison stays strict (`===`), without trimming, lowercasing or normalizing client codes.
+  - A code appears once in the result, in the same order as the current implementation.
+  - The current order is the order of the **first occurrence** of each repeated client, not the second. Verified with `['A','B','B','A'] -> ['A','B']`.
+  - Invalid sales are not filtered here: `amount`, `price` and `city` play no role.
+  - Missing and non-string codes (`undefined`, `null`, numbers) keep their current equality behaviour.
+  - A `null` sale record still throws, as before.
+
+#### Borderline cases
+
+| Input | Output | Why |
+| --- | --- | --- |
+| `[]` | `[]` | No pairs to compare |
+| `['C011]` | `[]` | One pucharse cannot repeat |
+| `['C01','C02','C01','C03','C02']` | `['C01','C02']` | Both repeat once each |
+| `['A','B','B','A']` | `['A','B']` | Order follows the first occurence |
+| `['A','A','A','B','B']` | `['A','B']` | Three pucharses still produces one entry |
+| `[undefined,'A',undefined]` | `[undefined]` | `undefined` is compared strictly like any other code. |
+| `[NaN,NaN]` | `[]` | Strict equality never matches `NaN` with itself. |
+| `sales` | `['C01','C02','C03']` | Same results as before the change. |
+
+#### Brut force and complexity
+
+The current version compares every pair with `i < j`: `n(n - 1) / 2` client to client comparisions. For every match it also runs `recurring.includes(code)`, which scans the accumulated result. With many repeated codes and a large `recurring` list, that hidden scan gives an O(n³) worst case; counting only the pairs gives O(n²).
+
+#### Optimization idea
+
+Store a count per client in a `Map` during one pass over the sales. A `Map` keeps insertion order, so a second pass over its distinct entries emits repeated codes in the exact current order.
+
+#### Timing of the three recurring-client versions
+
+Method: `node src/measure.js` generates one dataset per `n` with `salesGenerator`, runs the brute-force version only for `n <= 10000`, and reports the median of 3 runs for it and 5 runs for the Set and Map versions using `process.hrtime.bigint()`. The script also checks sorted equality at `n = 1000` and `n = 10000` before printing times. `salesGenerator` has no fixed seed, so absolute values are machine- and data-dependent.
+
+| Sales | Original | Set | Map | Repeated clients |
+| ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 10.612 ms | 0.197 ms | 0.145 ms | 29 |
+| 10,000 | 694.454 ms | 1.599 ms | 0.938 ms | 2197 |
+| 100,000 | ~69,445 ms estimated | 9.474 ms | 9.734 ms | 5884 |
+
+The original was not run at 100,000 sales; the script prints an estimate using `T(10000) × 100` because the number of pairs grows quadratically. The Set and Map versions stay below the one-second requirement at 100,000 sales. Sorted results from the three versions matched at 1,000 and 10,000 sales.
+
+#### Time-memory trade-off
+
+Let `n` be the number of sales, `u` the number of distinct client codes, and `r` the number of repeated codes (`r <= u <= n`).
+
+| Version | Time | Extra space | What it keeps |
+| --- | --- | --- | --- |
+| Brute force | O(n²), up to O(n³) with the `includes` scans | O(r) | Only the result array. |
+| Set version | O(n) | O(u + r), simplified to O(u) | One `Set` of seen clients and one `Set` of repeated clients. |
+| Map version | O(n) | O(u + r), simplified to O(u) | One `Map` with a count per distinct client and the result array. |
+
+The brute-force version spends almost no extra memory: it only stores codes once they are confirmed as repeated. That is attractive when very few clients repeat, but it compares every pair of sales and rescans the result with `includes`, so the work grows quadratically and can become cubic in the worst case.
+
+The optimized versions build a small index of clients during one pass. That index costs memory: up to one entry per distinct client, so O(u) space, which is O(n) in the worst case when every sale has a different client. The Set version needs two sets; the Map version needs one map plus the final array, and each map entry stores the original client value with its count so the output keeps the same values and order.
+
+The trade-off is favorable for this project because the requirement is response time. At 100,000 sales, the brute-force version is estimated at about 69 seconds, while the Set and Map versions ran in about 10 ms. The extra memory is proportional to distinct clients, not to whole sale objects, and the generator keeps the client pool well below `n`. If memory were the strictest constraint and repeats were rare, brute force would use less memory, but it is not usable for the scale.
+
+### Minireto 10
+
+#### Complexity
+
+Assumptions: `n` = sales, `p` = catalog products, `u` = distinct clients, `c` = distinct cities. Map `get/set/has` is O(1) on average.
+
+| Function | Time | Extra space | Justification |
+| --- | --- | --- | --- |
+| `giftCombo(catalog, value)` | O(p^2) | O(1) | Brute force checks every pair with nested loops (`i < j`); returns on first match. |
+| `giftComboMap(catalog, value)` | O(p) | O(p) | One pass stores seen prices in a Map and checks `complement = value - price`. |
+| `topProductPerCity(sales)` | O(n) | O(n) worst case | One pass groups sales by normalized city/product and counts frequencies with Maps; second pass scans grouped products to pick the max per city. |
+| `firstUniqueClient(sales)` | O(n) | O(u) | Pass 1 counts clients in a Map; pass 2 returns the first client in original order with count 1. |
+
+#### Optimized trace (`giftComboMap`, value = 87000)
+
+Catalog order used: Nariño 250g (26000), Huila 500g (42000), Sierra 500g (45000), Filters (18000), Mug (35000), Huila 1kg (79000), French press (95000), Manual grinder (120000).
+
+| Step | Product | Price | Complement (`87000-price`) | Complement in `seen`? | Action | `seen` (price -> product) |
+| ---: | --- | ---: | ---: | --- | --- | --- |
+| 0 | - | - | - | - | initial state | `{}` |
+| 1 | Origen Nariño 250 g | 26000 | 61000 | No | store price | `{26000 -> Nariño 250g}` |
+| 2 | Origen Huila 500 g | 42000 | 45000 | No | store price | `{26000 -> Nariño 250g, 42000 -> Huila 500g}` |
+| 3 | Origen Sierra 500 g | 45000 | 42000 | Yes (`Huila 500g`) | return pair | `{26000 -> Nariño 250g, 42000 -> Huila 500g}` |
+
+Result: `{ productA: 'Origen Huila 500 g', productB: 'Origen Sierra 500 g', value: 87000 }` (or same two products; first is the seen complement).
+
+### Minireto 11
+
+#### Sliding window (fixed size) and two pointers
+
+Sacred data (`dailySales`, thousands of COP):
+
+```js
+const dailySales = [320, 410, 280, 390, 510, 620, 700, 300, 290, 450,
+  480, 530, 610, 680, 350, 330, 420, 470, 560, 640,
+  710, 380, 360, 440, 500, 590, 650, 720, 400, 370];
+```
+
+#### `bruteForceBestWeek(days, k)` (brute force)
+
+For each possible start it sums `k` days from zero.
+
+#### `bestWeek(days, k)` (sliding window)
+
+It computes the first window once, then slides: `newSum = previousSum + enteringDay - leavingDay`. Each day enters the window once and leaves once, so total work is linear. `O(n)`.
+
+First 3 windows (`k=7`, 0-based start index):
+
+| Window | Start index | Days (indices) | Calculation | Total |
+| ---: | ---: | --- | --- | ---: |
+| 1 | 0 | 0-6 | `320+410+280+390+510+620+700` | 3230 |
+| 2 | 1 | 1-7 | `3230 - 320 + 300` | 3210 |
+| 3 | 2 | 2-8 | `3210 - 410 + 290` | 3090 |
+
+Result for September (`k=7`): `start = 23` (0-based, day 24 in the list), `total = 3670`.
+
+#### Verification and timing (same dataset / 100000 random days)
+
+- `bruteForceBestWeek(dailySales, 7)` and `bestWeek(dailySales, 7)` both return `{ start: 23, total: 3670 }`.
+- Both also agree on 100000 random generated days (`k=7`).
+- Local timing from `node src/test.js` (ms, varies by machine/run): brute force September `0.038 ms`, sliding September `0.020 ms`; brute force 100000 days `0.723 ms`, sliding 100000 days `1.202 ms` (both O(n*k) with k=7 / O(n), same result).
+
+#### `nearestPair(prices, budget)` (two pointers)
+
+Sorts a copy of prices ascending (numeric), then uses `left` at start and `right` at end:
+
+- if `sum > budget`, move `right--` to reduce sum.
+- if `sum <= budget`, record candidate if it is closest/largest valid sum, then move `left++` to try to get closer without exceeding budget.
+
+Never returns a pair above budget; returns `null` when there is no valid pair. Sorting dominates: `O(p log p)` time, `O(p)` extra space for the sorted copy; the two-pointer scan is `O(p)`.
+
+Tests: budget `100000 -> {Filtros de papel x100, Origen Huila 1 kg, 97000}`, `140000 -> {Origen Sierra 500 g, Prensa francesa, 140000}`, `40000 -> null`.
+
+#### Two-pointer trace (budget = 100000)
+
+Catalog sorted by price: 18000 (Filtros), 26000 (Nariño 250g), 35000 (Taza), 42000 (Huila 500g), 45000 (Sierra 500g), 79000 (Huila 1kg), 95000 (Prensa), 120000 (Molino).
+
+| Step | Left (product, price) | Right (product, price) | Sum | <= 100000? | Action | Best |
+| ---: | --- | --- | ---: | --- | --- | --- |
+| 1 | Filtros, 18000 | Molino, 120000 | 138000 | No | sum too high, move `right--` | `null` |
+| 2 | Filtros, 18000 | Prensa, 95000 | 113000 | No | sum too high, move `right--` | `null` |
+| 3 | Filtros, 18000 | Huila 1kg, 79000 | 97000 | Yes | valid candidate (best so far), move `left++` to try closer | `Filtros + Huila 1kg = 97000` |
+| 4 | Nariño 250g, 26000 | Huila 1kg, 79000 | 105000 | No | sum too high, move `right--` | `Filtros + Huila 1kg = 97000` |
+| 5 | Nariño 250g, 26000 | Sierra 500g, 45000 | 71000 | Yes | valid but smaller than 97000, move `left++` | `Filtros + Huila 1kg = 97000` |
+| 6 | Taza, 35000 | Sierra 500g, 45000 | 80000 | Yes | valid but smaller than 97000, move `left++` | `Filtros + Huila 1kg = 97000` |
+| 7 | Huila 500g, 42000 | Sierra 500g, 45000 | 87000 | Yes | valid but smaller than 97000, move `left++` | `Filtros + Huila 1kg = 97000` |
+
+Pointers cross (`left >= right`), stop. Result: `{ productA: 'Filtros de papel x100', productB: 'Origen Huila 1 kg', value: 97000 }`.
+
+### Minireto 12 (cierre v1.0)
+
+#### What was built (MiniReto summary 1-12)
+
+1. **MiniReto 1 (data exploration):** loaded Day 1 sales dataset and explored structure/records.
+2. **MiniReto 2 (base metrics):** implemented core metrics (`totalSold`, `unitsSold`, `averageTicket`, `wholesale`, `salesByCity`) with validation.
+3. **MiniReto 3 (grouping):** added grouped analytics (`totalByCity`, `unitsPerProcduct`, `topProductsPerValue`) and normalization.
+4. **MiniReto 4 (report/checks):** built CLI report and consistency/test scripts for reproducible checks.
+5. **MiniReto 5 (methods/verification):** compared loop vs array-method implementations (`verify.js`) and kept equivalent results.
+6. **MiniReto 6 (instrumentation/measurement):** measured operations/time and documented growth in `PERFORMANCE.md`.
+7. **MiniReto 7 (city implementations):** compared multiple city-total implementations (chain/single-pass/filter+reduce) and selected single-pass as preferred.
+8. **MiniReto 8 (performance report):** formalized performance evidence and optimization plan.
+9. **MiniReto 9 (recurring clients):** brute-force recurring clients, then optimized with Set/Map (`O(n)`).
+10. **MiniReto 10 (catalog combos/frequency/unique):** `giftCombo` brute force + `giftComboMap` (complement Map), `topProductPerCity`, `firstUniqueClient`, with complexity table and 87000 trace.
+11. **MiniReto 11 (window/two pointers):** `bruteForceBestWeek` vs `bestWeek` (sliding window) and `nearestPair` (sorted two pointers), with traces and timings.
+12. **MiniReto 12 (delivery v1.0):** integrated optimized report (`node src/report.js [n]`), random-date generator for realistic data, v0.1 vs v1.0 measurements, product README, and final bitacora.
+
+#### Optimization strategy (by case)
+
+- **Validation + normalization once per value:** avoid invalid data and group city/product variants safely.
+- **Single-pass accumulation:** totals/counters use O(1) extra state when possible.
+- **Map/Set lookup (average O(1)):** replaced repeated searches/pair scans (`recurringClients`, `giftComboMap`, `topProductPerCity`, `firstUniqueClient`).
+- **Sliding fixed window:** `bestWeek` reuses previous sum (`+entering -leaving`) instead of recomputing each window (`O(n)` vs `O(n*k)`).
+- **Two pointers after numeric sort:** `nearestPair` moves pointers by sum vs budget (`O(p log p)` total, sort dominates).
+- **Realistic generated data:** generator now emits random September 2026 dates per sale (no static date).
+
+#### Delivery notes
+
+- The final report uses optimized/non-quadratic functions; brute-force versions remain for comparison/tests.
+- `node src/report.js 100000` runs under 5 seconds locally (measured ~263 ms end-to-end).
+- Commit history was not rewritten to force "one commit per MiniReto"; this is an accepted process debt (as agreed).

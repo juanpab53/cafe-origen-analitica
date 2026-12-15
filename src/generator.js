@@ -8,10 +8,14 @@ const PRODUCTS = [
 
 const CITIES = ['Medellín', 'Bogotá', 'Cali', 'Pereira'];
 const PRICES = PRODUCTS.map((item) => item.price);
-const DATE = '2026-09-01';
 
 function randomItem(items) {
   return items[Math.floor(Math.random() * items.length)];
+}
+
+function randomDate() {
+  const day = String(Math.floor(Math.random() * 30) + 1).padStart(2, '0');
+  return `2026-09-${day}`;
 }
 
 function salesGenerator(n) {
@@ -31,7 +35,7 @@ function salesGenerator(n) {
     const productIndex = Math.floor(Math.random() * PRODUCTS.length);
     sales.push({
       id,
-      date: DATE,
+      date: randomDate(),
       client: randomItem(clients),
       product: PRODUCTS[productIndex].product,
       city: randomItem(CITIES),

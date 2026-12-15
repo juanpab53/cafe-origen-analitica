@@ -2,61 +2,31 @@
  * ======= BLOCK FOR AUXILIARY FUNCTIONS =======
  */
 
-/**
- * Normalizes text for case- and accent-insensitive comparisons.
- * @param {*} text - Value to normalize.
- * @returns {string} Trimmed, lowercase text without diacritics, or an empty string when input is not a string.
- */
 function normalizeText(text) {
   if (typeof text !== 'string') return ''
   return text.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
 }
 
-/**
- * Checks whether a sale has valid quantity and price values.
- * @param {Object} sale - Sale record to validate.
- * @returns {boolean} True when quantity is greater than zero and both quantity and price are finite numbers.
- */
 function isValidSale(sale) {
   return quantity(sale) > 0 && Number.isFinite(quantity(sale)) && Number.isFinite(price(sale));
 }
 
-/**
- * Calculates the monetary value of a sale.
- * @param {Object} sale - Sale record containing amount and price.
- * @returns {number} Total value for the sale.
- */
 function salePrice(sale) {
   return quantity(sale) * price(sale);
 }
 
-/**
- * Gets the numeric quantity from a sale record.
- * @param {Object} sale - Sale record containing amount.
- * @returns {number} Finite quantity, or 0 when missing or invalid.
- */
 function quantity(sale) {
   if (!sale) return 0;
   const amount = Number(sale.amount);
   return Number.isFinite(amount) ? amount : 0;
 }
 
-/**
- * Gets the numeric unit price from a sale record.
- * @param {Object} sale - Sale record containing price.
- * @returns {number} Finite price, or 0 when missing or invalid.
- */
 function price(sale) {
   if (!sale) return 0;
   const price = Number(sale.price);
   return Number.isFinite(price) ? price : 0;
 }
 
-/**
- * Counts how many sales are valid.
- * @param {Array<Object>} sales - Sales records to evaluate.
- * @returns {number} Number of valid sales.
- */
 function countValidSales(sales) {
   let valid = 0;
   for (const sale of sales) {
@@ -69,11 +39,6 @@ function countValidSales(sales) {
  * ======= BLOCK FOR UNITS =======
  */
 
-/**
- * Calculates total sold units using a loop.
- * @param {Array<Object>} sales - Sales records to process.
- * @returns {number} Total units from valid sales.
- */
 function unitsSold(sales) {
   let units = 0;
   for (const sale of sales) {
@@ -83,11 +48,6 @@ function unitsSold(sales) {
   return units;
 }
 
-/**
- * Calculates total sold units using array methods.
- * @param {Array<Object>} sales - Sales records to process.
- * @returns {number} Total units from valid sales.
- */
 function unitSoldM(sales) {
   return sales.reduce((acc, sale) => {
     if (!isValidSale(sale)) return acc
@@ -95,11 +55,6 @@ function unitSoldM(sales) {
   }, 0)
 }
 
-/**
- * Groups sold units by normalized product name.
- * @param {Array<Object>} sales - Sales records to process.
- * @returns {Object<string, number>} Object mapping original product names to sold units.
- */
 function unitsPerProcduct(sales) {
   const totals = new Map();
   for (const sale of sales) {
@@ -123,12 +78,6 @@ function unitsPerProcduct(sales) {
   return result
 }
 
-/**
- * Returns top products ranked by total sold value.
- * @param {Array<Object>} sales - Sales records to process.
- * @param {number} k - Maximum number of products to return.
- * @returns {Array<{product: string, value: number}>} Top products sorted by value descending.
- */
 function topProductsPerValue(sales, k) {
   const limit = Number(k);
   if (!Number.isFinite(limit) || limit <= 0) return [];
@@ -158,11 +107,6 @@ function topProductsPerValue(sales, k) {
  * ======= BLOCK FOR TOTALS =======
  */
 
-/**
- * Calculates total sold value using a loop.
- * @param {Array<Object>} sales - Sales records to process.
- * @returns {number} Total monetary value from valid sales.
- */
 function totalSold(sales) {
   let total = 0;
   for (const sale of sales) {
@@ -172,11 +116,6 @@ function totalSold(sales) {
   return total;
 }
 
-/**
- * Calculates total sold value using array methods.
- * @param {Array<Object>} sales - Sales records to process.
- * @returns {number} Total monetary value from valid sales.
- */
 function totalSoldM(sales) {
   let total = sales.reduce((acc, sale) => {
     if (!isValidSale(sale)) return acc;
@@ -185,11 +124,6 @@ function totalSoldM(sales) {
   return total;
 }
 
-/**
- * Groups total sold value by normalized city name.
- * @param {Array<Object>} sales - Sales records to process.
- * @returns {Object<string, number>} Object mapping original city names to total sold value.
- */
 function totalByCity(sales) {
   const cityTotals = new Map();
   for (const sale of sales) {
@@ -217,12 +151,6 @@ function totalByCity(sales) {
  * ======= BLOCK FOR SALES BY CITY =======
 */
 
-/**
- * Calculates total sold value for a specific city using a loop.
- * @param {Array<Object>} sales - Sales records to process.
- * @param {string} city - City name to match.
- * @returns {number} Total sold value for the requested city.
- */
 function salesByCity(sales, city) {
   const normalizedCity = normalizeText(city);
   if (normalizedCity === '') return 0;
@@ -236,12 +164,6 @@ function salesByCity(sales, city) {
   return total;
 }
 
-/**
- * Calculates total sold value for a specific city using array methods.
- * @param {Array<Object>} sales - Sales records to process.
- * @param {string} city - City name to match.
- * @returns {number} Total sold value for the requested city.
- */
 function saleByCityM(sales, city) {
   const normalizedCity = normalizeText(city)
   if (normalizedCity === '') return 0;
@@ -277,12 +199,6 @@ function totalCitySinglePass(sales, city) {
  * ======= BLOCK FOR SALES BY DATE =======
  */
 
-/**
- * Builds a summary for sales on a specific date.
- * @param {Array<Object>} sales - Sales records to process.
- * @param {string} date - Target date in YYYY-MM-DD format.
- * @returns {{date: string, salesCount: number, units: number, total: number}} Daily sales summary.
- */
 function salesOfTheDay(sales, date) {
   const targetDate = typeof date === 'string' ? date.trim() : '';
   const daySales = sales.filter(
@@ -301,11 +217,6 @@ function salesOfTheDay(sales, date) {
  * ======= BLOCK FOR OTHERS =======
 */
 
-/**
- * Finds the valid sale with the highest monetary value.
- * @param {Array<Object>} sales - Sales records to process.
- * @returns {Object|null} The highest-value sale, or null when no valid sale exists.
- */
 function wholesale(sales) {
   let highestSale = null;
   let highestValue = 0;
@@ -320,11 +231,6 @@ function wholesale(sales) {
   return highestSale;
 }
 
-/**
- * Calculates the average ticket value across valid sales.
- * @param {Array<Object>} sales - Sales records to process.
- * @returns {number} Average ticket value, or 0 when there are no valid sales.
- */
 function averageTicket(sales) {
   let total = 0;
   let valid = 0;
@@ -410,18 +316,304 @@ function firstSale(sales, counter) {
 }
 
 function recurringClients(sales) {
+  const counts = new Map()
+
+  for (const sale of sales) {
+    const client = sale.client;
+    if (Number.isNaN(client)) continue;
+
+    const current = counts.get(client);
+    if (current) {
+      current.count += 1;
+    } else {
+      counts.set(client, { client, count: 1 });
+    }
+  }
+
+
   const recurring = [];
-  for (let i = 0; i < sales.length; i++) {
-    for (let j = i + 1; j < sales.length; j++) {
-      if (
-        sales[i].client === sales[j].client &&
-        !recurring.includes(sales[i].client)
-      ) {
-        recurring.push(sales[i].client);
+
+  for (const { client, count } of counts.values()) {
+    if (count > 1) recurring.push(client)
+  }
+
+  return recurring;
+}
+
+function recurringClientSet(sales) {
+  const seen = new Set()
+  const recurring = new Set()
+
+  for (const sale of sales) {
+    const client = sale.client
+    if (Number.isNaN(client)) continue;
+
+    if (seen.has(client)) {
+      recurring.add(client)
+    } else {
+      seen.add(client)
+    }
+  }
+
+  return [...seen].filter((client) => recurring.has(client))
+}
+
+function pucharsesByClient(sales) {
+  const counts = new Map();
+
+  for (const sale of sales) {
+    const client = sale.client;
+    if (Number.isNaN(client)) continue;
+
+    const current = counts.get(client);
+    if (current) {
+      current.count += 1;
+    } else {
+      counts.set(client, { client, count: 1 });
+    }
+  }
+
+  return counts;
+}
+
+function recurringClientSincePucharses(sales) {
+  const recurring = [];
+
+  for (const { client, count } of sales.values()) {
+    if (count > 1) recurring.push(client);
+  }
+
+  return recurring;
+}
+
+function recurringClientsMap(sales) {
+  return recurringClientSincePucharses(pucharsesByClient(sales));
+}
+
+/**
+ * Brute-force: tries every product pair and returns the first pair that matches the target value.
+ * Time: O(p^2). Extra space: O(1).
+ */
+function giftCombo(catalog, value) {
+  const target = Number(value);
+  if (!Array.isArray(catalog) || !Number.isFinite(target)) return null;
+
+  for (let i = 0; i < catalog.length; i++) {
+    for (let j = i + 1; j < catalog.length; j++) {
+      const first = catalog[i];
+      const second = catalog[j];
+      const priceA = Number(first?.price);
+      const priceB = Number(second?.price);
+
+      if (!Number.isFinite(priceA) || !Number.isFinite(priceB)) continue;
+
+      if (priceA + priceB === target) {
+        return {
+          productA: first.product,
+          productB: second.product,
+          value: priceA + priceB,
+        };
       }
     }
   }
-  return recurring;
+  return null;
+}
+
+/**
+ * Optimized with a Map of seen prices: checks complement (target - price) in one pass.
+ * Time: O(p) average. Extra space: O(p).
+ */
+function giftComboMap(catalog, value) {
+  const target = Number(value);
+  if (!Array.isArray(catalog) || !Number.isFinite(target)) return null;
+
+  const seen = new Map();
+  for (const item of catalog) {
+    const product = item?.product;
+    const price = Number(item?.price);
+    if (typeof product !== 'string' || !Number.isFinite(price)) continue;
+
+    const complement = target - price;
+    if (seen.has(complement)) {
+      return {
+        productA: seen.get(complement),
+        productB: product,
+        value: complement + price,
+      };
+    }
+    seen.set(price, product);
+  }
+  return null;
+}
+
+/**
+ * Counts product frequency per city with Maps and returns the top product per city.
+ * Time: O(n). Extra space: O(n) worst case.
+ */
+function topProductPerCity(sales) {
+  if (!Array.isArray(sales)) return {};
+
+  const byCity = new Map();
+  for (const sale of sales) {
+    if (!isValidSale(sale)) continue;
+
+    const city = typeof sale.city === 'string' ? sale.city : '';
+    const normalizedCity = normalizeText(city);
+    if (normalizedCity === '') continue;
+
+    const product = typeof sale.product === 'string' ? sale.product : '';
+    const normalizedProduct = normalizeText(product);
+    if (normalizedProduct === '') continue;
+
+    let cityGroup = byCity.get(normalizedCity);
+    if (!cityGroup) {
+      cityGroup = { city, products: new Map() };
+      byCity.set(normalizedCity, cityGroup);
+    }
+
+    const current = cityGroup.products.get(normalizedProduct);
+    if (current) {
+      current.count += 1;
+    } else {
+      cityGroup.products.set(normalizedProduct, { product, count: 1 });
+    }
+  }
+
+  const result = {};
+  for (const { city, products } of byCity.values()) {
+    let winner = null;
+    for (const candidate of products.values()) {
+      if (winner === null || candidate.count > winner.count) {
+        winner = candidate;
+      }
+    }
+    if (winner !== null) {
+      result[city] = { product: winner.product, count: winner.count };
+    }
+  }
+  return result;
+}
+
+/**
+ * Returns the first client that appears exactly once, preserving sale order.
+ * Uses two passes and a Map. Time: O(n). Extra space: O(u).
+ */
+function firstUniqueClient(sales) {
+  if (!Array.isArray(sales)) return null;
+
+  const counts = new Map();
+  for (const sale of sales) {
+    const client = sale?.client;
+    if (Number.isNaN(client)) continue;
+    counts.set(client, (counts.get(client) || 0) + 1);
+  }
+
+  for (const sale of sales) {
+    const client = sale?.client;
+    if (Number.isNaN(client)) continue;
+    if (counts.get(client) === 1) return client;
+  }
+
+  return null;
+}
+
+/**
+ * Brute force: sums each window of k days from scratch.
+ * Time: O(n*k). Extra space: O(1).
+ */
+function bruteForceBestWeek(days, k) {
+  if (!Array.isArray(days) || !Number.isInteger(k) || k <= 0 || k > days.length) return null;
+
+  let bestTotal = -Infinity;
+  let bestStart = 0;
+  for (let start = 0; start + k <= days.length; start++) {
+    let sum = 0;
+    for (let offset = 0; offset < k; offset++) {
+      const value = Number(days[start + offset]);
+      if (Number.isFinite(value)) sum += value;
+    }
+    if (sum > bestTotal) {
+      bestTotal = sum;
+      bestStart = start;
+    }
+  }
+  return { start: bestStart, total: bestTotal };
+}
+
+function bestGrossWeek(days, k) {
+  const result = bruteForceBestWeek(days, k);
+  return result ? result.total : null;
+}
+
+/**
+ * Sliding window of fixed size k: adds entering day and subtracts leaving day.
+ * Time: O(n). Extra space: O(1).
+ */
+function bestWeek(days, k) {
+  if (!Array.isArray(days) || !Number.isInteger(k) || k <= 0 || k > days.length) return null;
+
+  let sum = 0;
+  for (let i = 0; i < k; i++) {
+    const value = Number(days[i]);
+    if (Number.isFinite(value)) sum += value;
+  }
+
+  let bestTotal = sum;
+  let bestStart = 0;
+
+  for (let i = k; i < days.length; i++) {
+    const entering = Number(days[i]);
+    const leaving = Number(days[i - k]);
+    if (Number.isFinite(entering)) sum += entering;
+    if (Number.isFinite(leaving)) sum -= leaving;
+    if (sum > bestTotal) {
+      bestTotal = sum;
+      bestStart = i - k + 1;
+    }
+  }
+
+  return { start: bestStart, total: bestTotal };
+}
+
+/**
+ * Two pointers over prices sorted ascending. Returns the pair with the highest sum <= budget.
+ * Time: O(p log p) due to sort. Extra space: O(p) for sorted copy.
+ */
+function nearestPair(prices, budget) {
+  const limit = Number(budget);
+  if (!Array.isArray(prices) || !Number.isFinite(limit)) return null;
+
+  const items = prices
+    .map((item) => {
+      if (typeof item === 'number') return { product: String(item), price: item };
+      return {
+        product: item?.product,
+        price: Number(item?.price),
+      };
+    })
+    .filter((item) => item.product != null && Number.isFinite(item.price))
+    .sort((a, b) => a.price - b.price);
+
+  let left = 0;
+  let right = items.length - 1;
+  let best = null;
+
+  while (left < right) {
+    const a = items[left];
+    const b = items[right];
+    const sum = a.price + b.price;
+
+    if (sum <= limit) {
+      if (best === null || sum > best.value) {
+        best = { productA: a.product, productB: b.product, value: sum };
+      }
+      left++;
+    } else {
+      right--;
+    }
+  }
+
+  return best;
 }
 
 module.exports = {
@@ -444,4 +636,14 @@ module.exports = {
   recurringClients,
   totalCityChain,
   totalCitySinglePass,
+  recurringClientSet,
+  recurringClientsMap,
+  giftCombo,
+  giftComboMap,
+  topProductPerCity,
+  firstUniqueClient,
+  nearestPair,
+  bestWeek,
+  bruteForceBestWeek,
+  bestGrossWeek,
 };
